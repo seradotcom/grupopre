@@ -1,3 +1,10 @@
+function appendCategoryName(parentPath, name) {
+  if (parentPath === '') {
+    return name;
+  }
+  return parentPath + '/' + name;
+}
+
 export function getActiveLeafPaths(root) {
   const paths = [];
 
@@ -6,10 +13,7 @@ export function getActiveLeafPaths(root) {
       return;
     }
 
-    let currentPath = category.name;
-    if (parentPath !== '') {
-      currentPath = parentPath + '/' + category.name;
-    }
+    const currentPath = appendCategoryName(parentPath, category.name);
 
     if (category.subcategories.length === 0) {
       paths.push(currentPath);
@@ -28,4 +32,31 @@ export function getActiveLeafPaths(root) {
   });
 
   return paths;
+}
+
+export function findCategoryById(root, id) {
+  function visit(category, parentPath, depth, parentId) {
+    const currentPath = appendCategoryName(parentPath, category.name);
+
+    if (category.id === id) {
+      return {
+        node: category,
+        path: currentPath,
+        depth,
+        parentId,
+        isLeaf: category.subcategories.length === 0,
+      };
+    }
+
+    for (const child of category.subcategories) {
+      const result = visit(child, currentPath, depth + 1, category.id);
+      if (result !== null) {
+        return result;
+      }
+    }
+
+    return null;
+  }
+
+  return visit(root, '', 0, null);
 }
