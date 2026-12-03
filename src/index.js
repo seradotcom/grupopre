@@ -1,62 +1,62 @@
-function appendCategoryName(parentPath, name) {
-  if (parentPath === '') {
-    return name;
-  }
-  return parentPath + '/' + name;
+import { categoryPath, walkCategories } from './traversal.js';
+
+const alphabeticalOrder = new Intl.Collator('es');
+
+function isActiveLeaf(entry) {
+  return entry.branchActive && entry.children.length === 0;
 }
 
-export function getActiveLeafPaths(root) {
+/** Returns alphabetically sorted paths to active leaves in active branches. */
+export function getActiveLeafPaths(structure) {
   const paths = [];
-
-  function visit(category, parentPath) {
-    if (category.active === false) {
-      return;
-    }
-
-    const currentPath = appendCategoryName(parentPath, category.name);
-
-    if (category.subcategories.length === 0) {
-      paths.push(currentPath);
-      return;
-    }
-
-    for (const child of category.subcategories) {
-      visit(child, currentPath);
+  for (const entry of walkCategories(structure)) {
+    if (isActiveLeaf(entry)) {
+      paths.push(categoryPath(entry));
     }
   }
-
-  visit(root, '');
-
-  paths.sort(function (firstPath, secondPath) {
-    return firstPath.localeCompare(secondPath, 'es');
-  });
-
-  return paths;
+  return paths.sort(alphabeticalOrder.compare);
 }
 
-export function findCategoryById(root, id) {
-  function visit(category, parentPath, depth, parentId) {
-    const currentPath = appendCategoryName(parentPath, category.name);
-
-    if (category.id === id) {
+/** Returns the matching node and its location, or null if the ID is absent. */
+export function findCategoryById(structure, id) {
+  for (const entry of walkCategories(structure)) {
+    if (entry.node.id === id) {
       return {
-        node: category,
-        path: currentPath,
-        depth,
-        parentId,
-        isLeaf: category.subcategories.length === 0,
+        node: entry.node,
+        path: categoryPath(entry),
+        depth: entry.depth,
+        parentId: entry.parent?.node.id ?? null,
+        isLeaf: entry.children.length === 0,
       };
     }
+  }
+  return null;
+}
 
-    for (const child of category.subcategories) {
-      const result = visit(child, currentPath, depth + 1, category.id);
-      if (result !== null) {
-        return result;
-      }
+/** Summarizes accepted categories and reports anomalies in traversal order. */
+export function analyzeStructure(structure) {
+  const activeLeafPaths = [];
+  const anomalies = [];
+  let totalNodes = 0;
+  let activeNodes = 0;
+  let maxDepth = 0;
+
+  for (const entry of walkCategories(structure, (anomaly) => anomalies.push(anomaly))) {
+    totalNodes += 1;
+    if (entry.node.active) activeNodes += 1;
+    maxDepth = Math.max(maxDepth, entry.depth);
+
+    if (isActiveLeaf(entry)) {
+      activeLeafPaths.push(categoryPath(entry));
     }
-
-    return null;
   }
 
-  return visit(root, '', 0, null);
+  return {
+    activeLeafPaths: activeLeafPaths.sort(alphabeticalOrder.compare),
+    totalNodes,
+    activeNodes,
+    inactiveNodes: totalNodes - activeNodes,
+    maxDepth,
+    anomalies,
+  };
 }
